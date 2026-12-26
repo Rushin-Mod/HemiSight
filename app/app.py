@@ -78,12 +78,16 @@ class SettingsDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(20, 18, 20, 18)
         lay.addWidget(label("Pipeline settings", "h1"))
-        lay.addWidget(label("The GUI never edits these folders. It reads your scripts and runs the engine "
+        lay.addWidget(label("The engine and the healthy-brain baseline are installed with the app. Results are saved "
+                            "in the run output folder." if pipeline.BUNDLED else
+                            "The GUI never edits these folders. It reads your scripts and runs the engine "
                             "in its own workspace inside the run output folder.", "muted", wrap=True))
         form = QFormLayout()
         form.setVerticalSpacing(10)
         self.edits = {}
         for key, text, kind in self.FIELDS:
+            if pipeline.BUNDLED and key in pipeline.BUNDLED_KEYS:
+                continue
             le = QLineEdit(self.cfg.get(key, ""))
             btn = QPushButton("Browse")
             btn.clicked.connect(lambda _=False, k=key, kd=kind: self.browse(k, kd))
@@ -1161,7 +1165,8 @@ class MainWindow(QMainWindow):
         probs = pipeline.check_config(self.cfg)
         self.notice.setVisible(bool(probs))
         if probs:
-            self.notice.setText("Open Settings before your first scan:\n" + "\n".join(probs))
+            self.notice.setText(("Detection cannot run on this PC yet:\n" if pipeline.BUNDLED else
+                                 "Open Settings before your first scan:\n") + "\n".join(probs))
 
     def edit_settings(self):
         dlg = SettingsDialog(self.cfg, self)
@@ -1186,8 +1191,11 @@ class MainWindow(QMainWindow):
             return
         probs = pipeline.check_config(self.cfg)
         if probs:
-            QMessageBox.warning(self, "Settings", "Fix these in Settings first:\n\n• " + "\n• ".join(probs))
-            self.edit_settings()
+            if pipeline.BUNDLED:
+                QMessageBox.warning(self, "Cannot start detection", "• " + "\n• ".join(probs))
+            else:
+                QMessageBox.warning(self, "Settings", "Fix these in Settings first:\n\n• " + "\n• ".join(probs))
+                self.edit_settings()
             return
         self._reset_stages()
         self.detect_title.setText("Detecting in %s" % pid)
@@ -1353,7 +1361,18 @@ class MainWindow(QMainWindow):
             QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
 
+def log_errors_to_file():
+    """The installed app has no console, so unexpected errors go to a log file next to its settings."""
+    folder = os.path.dirname(pipeline.CONFIG_PATH)
+    os.makedirs(folder, exist_ok=True)
+    f = open(os.path.join(folder, "error.log"), "w", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or f
+    sys.stderr = sys.stderr or f
+
+
 def main():
+    if pipeline.BUNDLED:
+        log_errors_to_file()
     if sys.platform == "win32":                      # own taskbar icon instead of Python's
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TheMedics.HemiSight")

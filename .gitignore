@@ -14,7 +14,6 @@ dist/
 *.dcm
 *.bin
 !website/data/mesh.bin
-nyul_standard.json
 patient_demographics.csv
 new_code_v5/
 runs/

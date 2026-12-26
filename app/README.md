@@ -1,4 +1,4 @@
-# HemiSight by The Medics (v0.6)
+# HemiSight by The Medics (v0.9)
 
 A desktop app for the classical CUDA T1w brain tumor pipeline. Four steps take you from a scan to a report.
 
@@ -42,7 +42,12 @@ The app name and team name are in `branding.py`. The logo parts are in `assets/`
 
 Each run is saved to `<run output folder>\runs\<ID>_<timestamp>\`.
 
-## Setup (Windows)
+## Install (Windows)
+Run `HemiSight-0.9-Setup.exe`. It includes Python, the engine, the scripts and the healthy-brain baseline, so there is
+nothing to set up. Detection needs an NVIDIA GTX 16 series, RTX 20 series or newer card with driver 580 or newer. Without
+one the app still opens saved runs. Results go to `%USERPROFILE%\HemiSight`.
+
+## Run from source (Windows)
 ```bat
 pip install -r app\requirements.txt
 cd engine
@@ -64,9 +69,9 @@ Ctrl+O opens a scan · Ctrl+R runs · T jumps to the tumor · H toggles the anom
 
 ## Files
 `app.py` (window and steps), `branding.py`, `theme.py`, `widgets.py`, `slice_view.py`, `view3d.py`, `analysis.py`,
-`report_export.py`, `pipeline.py`, `volume_io.py`. The `tests/` folder holds the synthetic data
+`report_export.py`, `pipeline.py`, `gpu.py` (graphics card check), `volume_io.py`. The `tests/` folder holds the synthetic data
 makers and `fake_engine.py`, a CPU stand-in for testing without a GPU.
 
-Research prototype. Not a medical device.
-
 The license and the credits for reused code are in the repository's `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+
+Research prototype. Not a medical device.

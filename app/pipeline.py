@@ -25,16 +25,36 @@ import time
 import numpy as np
 
 import analysis
+import gpu
 import volume_io as vio
 
-CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".tumor_gui_config.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The installer puts the engine, the scripts, nyul_standard.json and the baseline in runtime/ next to the app.
+# A plain source checkout has no runtime/ folder and keeps asking for these paths in Settings.
+RUNTIME = os.path.join(HERE, "runtime")
+BUNDLED = os.path.isfile(os.path.join(RUNTIME, "preprocess_export.py"))
+BUNDLED_KEYS = ("src_dir", "engine_path", "baseline_dir")
+
+if BUNDLED:
+    CONFIG_PATH = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "HemiSight", "settings.json")
+else:
+    CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".tumor_gui_config.json")
 
 
 # ----------------------------------------------------------------------------
 # Configuration
 # ----------------------------------------------------------------------------
 def default_config():
-    here = os.path.dirname(os.path.abspath(__file__))
+    if BUNDLED:
+        return {
+            "src_dir": RUNTIME,
+            "engine_path": os.path.join(RUNTIME, "detect_tumor_cuda_v5.exe"),
+            "baseline_dir": os.path.join(RUNTIME, "baseline"),
+            "demographics_csv": "",
+            "work_dir": os.path.join(os.path.expanduser("~"), "HemiSight"),
+            "use_n4": True,
+        }
+    here = HERE
     # Guess: the engine folder of this repository, else the original project next to or around the app.
     src_guess = ""
     for cand in (os.path.join(here, "..", "engine"),
@@ -66,6 +86,9 @@ def load_config():
 
 
 def save_config(cfg):
+    if BUNDLED:                                         # the installed parts are never a user setting
+        cfg = {k: v for k, v in cfg.items() if k not in BUNDLED_KEYS}
+    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
 
@@ -73,6 +96,13 @@ def save_config(cfg):
 def check_config(cfg, need_engine=True):
     """Return a list of human-readable problems (empty = OK)."""
     probs = []
+    if BUNDLED:
+        missing = [p for p in (cfg["engine_path"], os.path.join(cfg["src_dir"], "align_canonical.py")) if not os.path.isfile(p)]
+        if missing or not glob.glob(os.path.join(cfg["baseline_dir"], "*.bin")):
+            probs.append("Some HemiSight files are missing. Install it again to repair it.")
+        elif need_engine and cfg["engine_path"].lower().endswith(".exe"):
+            probs += gpu.problems()
+        return probs
     src = cfg.get("src_dir", "")
     for name in ("preprocess_export.py", "align_canonical.py"):
         if not os.path.isfile(os.path.join(src, name)):
@@ -119,14 +149,28 @@ def _import_from(src_dir, name):
 
 
 def _link_or_copy(src, dst):
-    if os.path.isfile(dst) and os.path.getsize(dst) == os.path.getsize(src):
-        return
     if os.path.exists(dst):
         os.remove(dst)
     try:
         os.link(src, dst)
     except OSError:
         shutil.copy2(src, dst)
+
+
+def _clear_baseline(folder):
+    """The engine reads every volume in this folder, so nothing from an earlier baseline may stay behind."""
+    for name in os.listdir(folder):
+        if name.endswith(".bin") or name in (".source", "alignment_manifest.csv"):
+            os.remove(os.path.join(folder, name))
+
+
+def _fingerprint(bdir, vols):
+    """Changes when the baseline folder or any volume in it changes."""
+    rows = [bdir]
+    for p in vols:
+        st = os.stat(p)
+        rows.append("%s %d %d" % (os.path.basename(p), st.st_size, st.st_mtime_ns))
+    return "\n".join(rows)
 
 
 class PipelineError(RuntimeError):
@@ -237,22 +281,26 @@ class Pipeline:
             raise PipelineError("No baseline .bin volumes in %s" % bdir)
         have_masks = all(os.path.isfile(p[:-4] + "_mask.bin") for p in vols)
         if have_masks:
-            for p in vols:
+            # Placed fresh on every run: volumes of different baselines have the same names and sizes.
+            in_place = os.path.samefile(bdir, base_out)
+            if not in_place:
+                _clear_baseline(base_out)
+            for p in [] if in_place else vols:
                 _link_or_copy(p, os.path.join(base_out, os.path.basename(p)))
                 _link_or_copy(p[:-4] + "_mask.bin", os.path.join(base_out, os.path.basename(p)[:-4] + "_mask.bin"))
             self.log("  baseline atlas: %d aligned volumes from %s" % (len(vols), bdir))
         else:
             # Baselines are exported but not aligned yet (exp_baseline_u16): align once and cache.
             stamp = os.path.join(base_out, ".source")
-            cached = os.path.isfile(stamp) and open(stamp, encoding="utf-8").read() == bdir
+            source = _fingerprint(bdir, vols)
+            cached = os.path.isfile(stamp) and open(stamp, encoding="utf-8").read() == source
             if not cached:
                 self.log("  aligning %d baseline volumes once (cached for later runs)..." % len(vols))
-                for old in glob.glob(os.path.join(base_out, "*.bin")):
-                    os.remove(old)
+                _clear_baseline(base_out)
                 ac = _import_from(self.cfg["src_dir"], "align_canonical")
                 ac.process_folder(vols, base_out, os.path.join(base_out, "alignment_manifest.csv"))
                 with open(stamp, "w", encoding="utf-8") as f:
-                    f.write(bdir)
+                    f.write(source)
             self.log("  baseline atlas: %d volumes (aligned cache)" % len(vols))
         tum = os.path.join(v5, "aligned_tumor_u16")
         seg = os.path.join(v5, "cuda_segmented_out")
@@ -317,7 +365,7 @@ class Pipeline:
             raise PipelineError("Patient ID must look like RS012 (the engine only reads sub-RS*_T1w.bin)")
         probs = check_config(self.cfg)
         if probs:
-            raise PipelineError("Settings need attention:\n- " + "\n- ".join(probs))
+            raise PipelineError("Cannot start:\n- " + "\n- ".join(probs))
         stamp = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         run_dir = os.path.join(self.cfg["work_dir"], "runs", "%s_%s" % (pid, stamp))
         os.makedirs(run_dir, exist_ok=True)
