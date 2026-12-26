@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HemiSight demo</title>
+<meta name="claude:search" content="Product website and interactive demo for HemiSight, a desktop app by The Medics that looks for brain tumors in T1-weighted MRI scans. Visitors explore a finished sample scan in linked axial, coronal and sagittal slices and a 3D brain, then read the sample report. Black and amber, with an engraved brain logo.">
+<meta name="description" content="Explore a finished sample scan from HemiSight, a desktop app that finds and measures brain tumors in T1-weighted MRI.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f0e0c">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="#top" aria-label="HemiSight, back to top"><img src="img/brain.webp" alt="" width="54" height="36"><img src="img/word.webp" alt="HemiSight" width="126" height="16"></a>
+  <nav><a href="#demo">Demo</a><a href="#method">How it works</a><a href="#report">Report</a><a href="#get">Get the app</a></nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="say">
+    <h1><img src="img/word.webp" alt="HemiSight" width="1200" height="152"></h1>
+    <p class="lead">Brain tumor detection and 3D analysis from a single T1-weighted MRI scan, by The Medics.</p>
+    <p class="go"><a class="btn main" href="#demo">Explore the sample scan</a><a class="btn" href="#get">Get the Windows app</a></p>
+    <p class="small">Research prototype. Not a medical device.</p>
+  </div>
+  <img class="art" src="img/brain.webp" alt="Engraving of a brain seen from the side" width="1200" height="797">
+</section>
+
+<section id="demo" class="band">
+  <div class="head">
+    <h2>Look around a finished scan</h2>
+    <p>Click any slice to move the crosshair. Drag the 3D brain to turn it, and use the axial slider to cut it open.</p>
+  </div>
+  <p class="note" id="note"><b>This is a sample, not a patient.</b> The brain is a public average template and the tumor was added by us. The result was saved earlier using a test version of the detector, not the app’s graphics card engine.</p>
+  <div class="app">
+    <div class="tools" role="group" aria-label="What to show">
+      <button id="t-tumor" aria-pressed="true">Tumor</button>
+      <button id="t-outline" aria-pressed="true">Outline</button>
+      <button id="t-core" aria-pressed="true">Core</button>
+      <button id="t-cross" aria-pressed="true">Crosshair</button>
+      <button id="find" class="act">Find tumor</button>
+    </div>
+    <div class="view3d">
+      <canvas id="c3d" tabindex="0" aria-label="3D brain with the tumor in red. Drag or use the arrow keys to turn it."></canvas>
+      <p id="msg" role="status">Loading the scan…</p>
+    </div>
+    <div class="slices" id="slices"></div>
+    <aside id="results" aria-label="Results"></aside>
+  </div>
+</section>
+
+<section id="method" class="band amber">
+  <h2>It compares the brain with itself</h2>
+  <p class="wide">A healthy brain is close to symmetrical. HemiSight checks every point against healthy reference scans and against the same point on the opposite side, with no trained neural network involved.</p>
+  <ol>
+    <li><h3>Prepare</h3><p>The scan is resampled to 1&nbsp;mm, evened out in brightness, and everything except the brain is removed.</p></li>
+    <li><h3>Align</h3><p>The brain is fitted to a common grid with its midline exactly in the center.</p></li>
+    <li><h3>Detect</h3><p>The CUDA engine starts at the strongest difference and grows the tumor region from there.</p></li>
+    <li><h3>Measure</h3><p>Volume, size, shape and location are calculated from that region.</p></li>
+  </ol>
+</section>
+
+<section id="report" class="band">
+  <div class="head">
+    <h2>Every scan ends in a report</h2>
+    <p>Three pages with findings, key images, measurements and the method used. The signature line stays blank for the person who reviews it. Select a page to read it.</p>
+  </div>
+  <div class="pages">
+    <button id="p1"><img src="img/report-1.webp" alt="Sample report, page 1: findings, key images and impression" width="1191" height="1684" loading="lazy"></button>
+    <button id="p2"><img src="img/report-2.webp" alt="Sample report, page 2: images, measurements and affected regions" width="1191" height="1684" loading="lazy"></button>
+    <button id="p3"><img src="img/report-3.webp" alt="Sample report, page 3: method, limitations and technical details" width="1191" height="1684" loading="lazy"></button>
+  </div>
+</section>
+
+<section id="get" class="band get">
+  <div>
+    <h2>Run it on your own scans</h2>
+    <p>This website only shows a saved result. The Windows app does the detection on your computer, so scans never have to be uploaded.</p>
+    <p class="go"><a class="btn main" id="dl" hidden>Download for Windows</a><span class="soon" id="soon">Windows installer coming soon</span></p>
+    <p class="small">Needs Windows and an NVIDIA graphics card. Opens .nii and .nii.gz T1-weighted scans.</p>
+  </div>
+  <div>
+    <h3>Know its limits</h3>
+    <ul>
+      <li>It is a research prototype. Do not use it for diagnosis or treatment decisions.</li>
+      <li>It looks for one tumor region and nothing else. An empty result does not rule out a tumor.</li>
+      <li>Volumes are less reliable for small or faint tumors, and a strong midline shift can put the region on the wrong side.</li>
+      <li>The confidence score is a rule of thumb, not a probability.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <p><b>HemiSight by The Medics</b></p>
+  <p class="small">Sample brain adapted from the ICBM 152 template. Copyright (C) 1993–2004 Louis Collins, McConnell Brain Imaging Centre, Montreal Neurological Institute, McGill University.</p>
+  <details class="small"><summary>Template license</summary><p>Permission to use, copy, modify, and distribute this software and its documentation for any purpose and without fee is hereby granted, provided that the above copyright notice appear in all copies. The authors and McGill University make no representations about the suitability of this software for any purpose. It is provided “as is” without express or implied warranty. The authors are not responsible for any data loss, equipment damage, property loss, or injury to subjects or patients resulting from the use or misuse of this software package.</p></details>
+</footer>
+
+<dialog id="zoom" aria-label="Report page"><button id="zoom-close">Close</button><img id="zoom-img" alt=""></dialog>
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

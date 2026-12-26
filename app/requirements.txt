@@ -1,0 +1,9 @@
+numpy
+scipy
+nibabel
+matplotlib
+PySide6>=6.5
+pyqtgraph>=0.13
+vtk>=9.2          # embedded 3D view
+scikit-image      # surface area / sphericity
+SimpleITK         # optional: N4 bias correction in preprocess_export

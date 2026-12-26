@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+# compiled engine
+*.exe
+*.obj
+*.lib
+*.exp
+# scans, patient data and run results never belong in the repository
+*.nii
+*.nii.gz
+*.dcm
+*.bin
+!website/data/mesh.bin
+nyul_standard.json
+patient_demographics.csv
+new_code_v5/
+runs/
