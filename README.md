@@ -126,7 +126,7 @@ The detection method comes from [CUDA-Accelerated T1w Brain Tumor Segmentation](
 
 ### Installer
 
-The installer is not published yet. When it is ready, it will be on the [Releases](https://github.com/Rushin-Mod/HemiSight/releases) page. It includes Python, the engine and the healthy reference scans, so there is nothing else to set up.
+Download [HemiSight-0.9-Setup.exe](https://github.com/Rushin-Mod/HemiSight/releases/download/v0.9/HemiSight-0.9-Setup.exe) from the [Releases](https://github.com/Rushin-Mod/HemiSight/releases) page and run it. It includes Python, the engine and the healthy reference scans, so there is nothing else to set up.
 
 ### Run from source
 
